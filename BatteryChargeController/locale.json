@@ -29,6 +29,8 @@
       "The switch-off threshold cannot be set to %d %%. It must be higher than the switch-on threshold of %d %%.": "Die Ausschaltschwelle kann nicht auf %d %% gesetzt werden. Sie muss größer als die Einschaltschwelle von %d %% sein.",
       "The charger actuator could not be switched on.": "Der Ladeaktor konnte nicht eingeschaltet werden.",
       "The charger actuator could not be switched off.": "Der Ladeaktor konnte nicht ausgeschaltet werden.",
+      "Further attempts are made every %d minutes.": "Weitere Versuche erfolgen alle %d Minuten.",
+      "The charger actuator can be switched again.": "Der Ladeaktor kann wieder geschaltet werden.",
       "Charging": "Lädt",
       "Not charging": "Lädt nicht",
       "Charger state unknown": "Ladeaktorstatus unbekannt",

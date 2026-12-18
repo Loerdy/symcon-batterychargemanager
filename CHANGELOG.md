@@ -22,6 +22,10 @@ The format is based on Keep a Changelog and this project uses semantic versionin
 - Always monitor charger actuator updates so that the visualization tile shows the current state.
 - Require IP-Symcon 7.1 or later, which is needed for the HTML-SDK.
 
+### Fixed
+
+- Catch warnings reported by the charger actuator's driver (for example Matter timeouts) instead of producing an instance error on every battery update. A failed switching command is logged once and retried at most every 10 minutes; a successful retry is logged as well.
+
 ## [1.0.0] - 2026-10-01
 
 ### Added

@@ -44,7 +44,7 @@ Die Batterievariable wird ereignisbasiert über die dokumentierte IP-Symcon-Nach
 
 Ungültige Änderungen der Schwellwerte werden abgelehnt; der bisherige gültige Wert bleibt erhalten. Dauerhafte Konfigurationsfehler zeigt das Konfigurationsformular mit einer spezifischen Statusmeldung für die jeweilige Ursache an.
 
-Nach dem Übernehmen der Konfiguration sowie nach einem Neustart wertet das Modul den aktuellen Batteriestand einmal aus. Beim Start von IP-Symcon geschieht dies erst, wenn der Kernel vollständig bereit ist (`IPS_KERNELSTARTED`). Ein Schaltbefehl wird nur gesendet, wenn der Ladeaktor noch nicht den gewünschten Zustand hat. Schlägt ein Schaltbefehl fehl, wird eine Warnung in das Meldungsprotokoll geschrieben.
+Nach dem Übernehmen der Konfiguration sowie nach einem Neustart wertet das Modul den aktuellen Batteriestand einmal aus. Beim Start von IP-Symcon geschieht dies erst, wenn der Kernel vollständig bereit ist (`IPS_KERNELSTARTED`). Ein Schaltbefehl wird nur gesendet, wenn der Ladeaktor noch nicht den gewünschten Zustand hat. Schlägt ein Schaltbefehl fehl, zum Beispiel weil der Ladeaktor nicht erreichbar ist, wird einmalig eine Warnung in das Meldungsprotokoll geschrieben. Weitere Versuche für denselben Schaltzustand erfolgen dann höchstens alle 10 Minuten, statt bei jeder Aktualisierung des Batteriestands. Sobald der Ladeaktor wieder geschaltet werden kann, wird dies im Meldungsprotokoll vermerkt.
 
 ### Watchdog für den Batteriestand
 
@@ -174,7 +174,7 @@ The controller monitors the battery variable through the documented IP-Symcon `V
 
 Invalid threshold changes are rejected and the previous valid value is retained. The configuration form reports persistent configuration errors with a specific status message for the respective cause.
 
-After applying the configuration and after a restart, the module evaluates the current battery level once. During IP-Symcon startup, this happens only after the kernel is fully ready (`IPS_KERNELSTARTED`). A switching command is sent only when the charger actuator does not already have the desired state. If a switching command fails, a warning is written to the message log.
+After applying the configuration and after a restart, the module evaluates the current battery level once. During IP-Symcon startup, this happens only after the kernel is fully ready (`IPS_KERNELSTARTED`). A switching command is sent only when the charger actuator does not already have the desired state. If a switching command fails, for example because the charger actuator is unreachable, a warning is written to the message log once. Further attempts for the same switching state are then made at most every 10 minutes instead of on every battery level update. As soon as the charger actuator can be switched again, this is noted in the message log.
 
 ### Battery Level Watchdog
 

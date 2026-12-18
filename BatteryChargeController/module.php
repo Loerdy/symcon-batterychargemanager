@@ -19,6 +19,7 @@ class BatteryChargeController extends IPSModule
     private const DEFAULT_SWITCH_OFF_THRESHOLD = 80;
     private const MAX_WATCHDOG_TIMEOUT = 1440;
     private const WATCHDOG_TIMER = 'BatteryWatchdog';
+    private const ACTOR_RETRY_INTERVAL = 600;
 
     public function Create(): void
     {
@@ -35,6 +36,10 @@ class BatteryChargeController extends IPSModule
         // Configured thresholds last copied to the threshold variables; -1 forces the initial copy.
         $this->RegisterAttributeInteger('AppliedSwitchOnThreshold', -1);
         $this->RegisterAttributeInteger('AppliedSwitchOffThreshold', -1);
+
+        // State of the last failed switching command (-1: none, 0: off, 1: on) and when it was attempted, used to throttle retries.
+        $this->RegisterAttributeInteger('FailedActorState', -1);
+        $this->RegisterAttributeInteger('FailedActorAttempt', 0);
 
         $this->RegisterVariableInteger('SwitchOnThreshold', $this->Translate('Switch-on threshold'), '~Intensity.100', 10);
         $this->EnableAction('SwitchOnThreshold');
@@ -53,6 +58,7 @@ class BatteryChargeController extends IPSModule
         parent::ApplyChanges();
 
         $this->SetTimerInterval(self::WATCHDOG_TIMER, 0);
+        $this->WriteAttributeInteger('FailedActorState', -1);
         if (!$this->unregisterMonitoredVariableMessages()) {
             return;
         }
@@ -486,27 +492,56 @@ class BatteryChargeController extends IPSModule
 
     private function setChargingActorState(int $chargingActorVariableID, bool $desiredState): void
     {
+        $failedState = $this->ReadAttributeInteger('FailedActorState');
         $currentState = GetValue($chargingActorVariableID);
         if ($currentState === $desiredState) {
+            if ($failedState !== -1) {
+                $this->WriteAttributeInteger('FailedActorState', -1);
+            }
             $this->SendDebug('ChargingActor', sprintf('Actuator already %s, no switching command.', $desiredState ? 'ON' : 'OFF'), 0);
             return;
         }
 
-        $failureMessage = $desiredState
-            ? $this->Translate('The charger actuator could not be switched on.')
-            : $this->Translate('The charger actuator could not be switched off.');
-        try {
-            if (!RequestAction($chargingActorVariableID, $desiredState)) {
-                $this->SendDebug('ChargingActor', 'The action did not execute the switching command successfully.', 0);
-                $this->LogMessage($failureMessage, KL_WARNING);
-                return;
-            }
-        } catch (Throwable $e) {
-            $this->SendDebug('ChargingActor', 'Switching command failed: ' . $e->getMessage(), 0);
-            $this->LogMessage($failureMessage . ' ' . $e->getMessage(), KL_WARNING);
+        // An unreachable actuator would otherwise receive a new command on every battery update.
+        $isRetry = $failedState === (int) $desiredState;
+        if ($isRetry && time() - $this->ReadAttributeInteger('FailedActorAttempt') < self::ACTOR_RETRY_INTERVAL) {
+            $this->SendDebug('ChargingActor', sprintf('Last switching command failed, next attempt after %d seconds.', self::ACTOR_RETRY_INTERVAL), 0);
             return;
         }
 
+        $error = '';
+        // Some device drivers report failures as PHP warnings instead of exceptions or a false return value.
+        set_error_handler(function (int $errno, string $errstr) use (&$error): bool {
+            $error = $errstr;
+            return true;
+        }, E_WARNING | E_USER_WARNING | E_NOTICE | E_USER_NOTICE);
+        try {
+            $success = RequestAction($chargingActorVariableID, $desiredState) && $error === '';
+        } catch (Throwable $e) {
+            $success = false;
+            $error = $e->getMessage();
+        } finally {
+            restore_error_handler();
+        }
+
+        if (!$success) {
+            $this->WriteAttributeInteger('FailedActorState', (int) $desiredState);
+            $this->WriteAttributeInteger('FailedActorAttempt', time());
+            $this->SendDebug('ChargingActor', 'Switching command failed: ' . ($error !== '' ? $error : 'the action did not execute the switching command successfully.'), 0);
+            if (!$isRetry) {
+                $failureMessage = $desiredState
+                    ? $this->Translate('The charger actuator could not be switched on.')
+                    : $this->Translate('The charger actuator could not be switched off.');
+                $retryMessage = sprintf($this->Translate('Further attempts are made every %d minutes.'), intdiv(self::ACTOR_RETRY_INTERVAL, 60));
+                $this->LogMessage(trim($failureMessage . ' ' . $error) . ' ' . $retryMessage, KL_WARNING);
+            }
+            return;
+        }
+
+        if ($isRetry) {
+            $this->LogMessage($this->Translate('The charger actuator can be switched again.'), KL_NOTIFY);
+        }
+        $this->WriteAttributeInteger('FailedActorState', -1);
         $this->SendDebug('ChargingActor', sprintf('Switching command executed: %s.', $desiredState ? 'ON' : 'OFF'), 0);
     }
 }
